@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BG Eraser Pro — Free Online Background Remover</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✂️</text></svg>"
+    />
+  </head>
+  <body>
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo">
+          <span class="logo-icon">✂️</span>
+          <span class="logo-text"
+            >BG Eraser <span class="logo-pro">Pro</span></span
+          >
+        </div>
+      </div>
+      <div class="topbar-center">
+        <button class="btn btn-ghost" id="btnOpen" title="Open Image">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          Open
+        </button>
+        <button class="btn btn-ghost" id="btnUndo" title="Undo (Ctrl+Z)">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 105.64-11.36L1 10" />
+          </svg>
+          Undo
+        </button>
+        <button class="btn btn-ghost" id="btnRedo" title="Redo (Ctrl+Y)">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 11-5.64-11.36L23 10" />
+          </svg>
+          Redo
+        </button>
+        <div class="separator"></div>
+        <button class="btn btn-ghost" id="btnReset" title="Reset to Original">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M3 12a9 9 0 109-9" />
+            <polyline points="3 3 3 9 9 9" />
+          </svg>
+          Reset
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" id="btnExport">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Export PNG
+        </button>
+      </div>
+    </header>
+
+    <input type="file" id="fileInput" accept="image/*" hidden />
+
+    <!-- Main Layout -->
+    <div class="main-layout">
+      <!-- Left Sidebar — Tools -->
+      <aside class="sidebar sidebar-left" id="sidebarLeft">
+        <div class="tool-group">
+          <div class="tool-group-label">AI Tools</div>
+          <button
+            class="tool-btn active"
+            data-tool="remove-bg"
+            title="Remove Background"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M9 3v18" />
+              <path d="M3 9h6" />
+            </svg>
+            <span>Remove BG</span>
+          </button>
+          <button
+            class="tool-btn"
+            data-tool="replace-bg"
+            title="Replace Background"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            <span>Replace BG</span>
+          </button>
+        </div>
+        <div class="tool-group">
+          <div class="tool-group-label">Edit</div>
+          <button class="tool-btn" data-tool="crop" title="Crop">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M6.13 1L6 16a2 2 0 002 2h15" />
+              <path d="M1 6.13L16 6a2 2 0 012 2v15" />
+            </svg>
+            <span>Crop</span>
+          </button>
+          <button class="tool-btn" data-tool="resize" title="Resize">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span>Resize</span>
+          </button>
+          <button class="tool-btn" data-tool="tune" title="Tune / Adjust">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="1" y1="14" x2="7" y2="14" />
+              <line x1="9" y1="8" x2="15" y2="8" />
+              <line x1="17" y1="16" x2="23" y2="16" />
+            </svg>
+            <span>Tune</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Canvas Workspace -->
+      <main class="workspace" id="workspace">
+        <!-- Welcome / Drop Zone -->
+        <div class="welcome-screen" id="welcomeScreen">
+          <div class="welcome-content">
+            <div class="welcome-icon">🖼️</div>
+            <h1>Remove &amp; Replace Backgrounds Instantly</h1>
+            <p>100% free, runs in your browser. No uploads to any server.</p>
+            <div class="welcome-actions">
+              <button class="btn btn-primary btn-lg" id="btnWelcomeOpen">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                Open an Image
+              </button>
+              <span class="welcome-or">or drag &amp; drop here</span>
+            </div>
+            <div class="welcome-features">
+              <div class="feature"><span>🤖</span> AI Background Removal</div>
+              <div class="feature">
+                <span>🎨</span> Solid &amp; Image Backgrounds
+              </div>
+              <div class="feature"><span>✂️</span> Crop &amp; Resize</div>
+              <div class="feature">
+                <span>🎛️</span> Brightness, Contrast &amp; More
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div
+          class="canvas-container"
+          id="canvasContainer"
+          style="display: none"
+        >
+          <div class="checkerboard" id="checkerboard">
+            <canvas id="mainCanvas"></canvas>
+            <!-- Crop overlay -->
+            <div class="crop-overlay" id="cropOverlay" style="display: none">
+              <div class="crop-selection" id="cropSelection">
+                <div class="crop-handle nw" data-handle="nw"></div>
+                <div class="crop-handle n" data-handle="n"></div>
+                <div class="crop-handle ne" data-handle="ne"></div>
+                <div class="crop-handle e" data-handle="e"></div>
+                <div class="crop-handle se" data-handle="se"></div>
+                <div class="crop-handle s" data-handle="s"></div>
+                <div class="crop-handle sw" data-handle="sw"></div>
+                <div class="crop-handle w" data-handle="w"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay" style="display: none">
+          <div class="loading-content">
+            <div class="spinner"></div>
+            <p id="loadingText">Processing...</p>
+            <div class="progress-bar">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Panel — Properties -->
+      <aside class="sidebar sidebar-right" id="sidebarRight">
+        <!-- Remove BG Panel -->
+        <div class="panel" id="panelRemoveBg">
+          <div class="panel-header">
+            <h3>Remove Background</h3>
+          </div>
+          <div class="panel-body">
+            <p class="panel-desc">
+              Uses AI to automatically detect and remove the background. Works
+              best with people, products, and animals.
+            </p>
+            <button class="btn btn-primary btn-block" id="btnRemoveBg">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M9 3v18" />
+                <path d="M3 9h6" />
+              </svg>
+              Remove Background
+            </button>
+            <div class="panel-info">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+              <span
+                >First run downloads ~40MB of AI models (cached for future
+                use)</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Replace BG Panel -->
+        <div class="panel" id="panelReplaceBg" style="display: none">
+          <div class="panel-header">
+            <h3>Replace Background</h3>
+          </div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label>Background Type</label>
+              <div class="tab-switch">
+                <button class="tab-btn active" data-bg-type="color">
+                  Solid Color
+                </button>
+                <button class="tab-btn" data-bg-type="image">
+                  Custom Image
+                </button>
+              </div>
+            </div>
+
+            <div id="bgColorSection">
+              <div class="form-group">
+                <label>Color</label>
+                <div class="color-picker-row">
+                  <input type="color" id="bgColor" value="#ffffff" />
+                  <input
+                    type="text"
+                    id="bgColorHex"
+                    value="#ffffff"
+                    class="hex-input"
+                  />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Presets</label>
+                <div class="color-presets" id="colorPresets">
+                  <button
+                    class="color-swatch"
+                    style="background: #ffffff"
+                    data-color="#ffffff"
+                    title="White"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #000000"
+                    data-color="#000000"
+                    title="Black"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #ef4444"
+                    data-color="#ef4444"
+                    title="Red"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #f97316"
+                    data-color="#f97316"
+                    title="Orange"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #eab308"
+                    data-color="#eab308"
+                    title="Yellow"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #22c55e"
+                    data-color="#22c55e"
+                    title="Green"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #3b82f6"
+                    data-color="#3b82f6"
+                    title="Blue"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #8b5cf6"
+                    data-color="#8b5cf6"
+                    title="Purple"
+                  ></button>
+                  <button
+                    class="color-swatch"
+                    style="background: #ec4899"
+                    data-color="#ec4899"
+                    title="Pink"
+                  ></button>
+                  <button
+                    class="color-swatch checker-swatch"
+                    data-color="transparent"
+                    title="Transparent"
+                  ></button>
+                </div>
+              </div>
+            </div>
+
+            <div id="bgImageSection" style="display: none">
+              <div class="form-group">
+                <label>Background Image</label>
+                <div class="upload-zone" id="bgImageUpload">
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                  <span>Click or drop image</span>
+                </div>
+                <input type="file" id="bgImageInput" accept="image/*" hidden />
+              </div>
+              <div class="form-group">
+                <label>Fit Mode</label>
+                <select id="bgFitMode">
+                  <option value="cover">Cover (fill)</option>
+                  <option value="contain">Contain (fit)</option>
+                  <option value="stretch">Stretch</option>
+                </select>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="btnApplyBg">
+              Apply Background
+            </button>
+          </div>
+        </div>
+
+        <!-- Crop Panel -->
+        <div class="panel" id="panelCrop" style="display: none">
+          <div class="panel-header">
+            <h3>Crop</h3>
+          </div>
+          <div class="panel-body">
+            <p class="panel-desc">
+              Drag on the image to select the area you want to keep. Use handles
+              to adjust.
+            </p>
+            <div class="form-group">
+              <label>Aspect Ratio</label>
+              <select id="cropAspect">
+                <option value="free">Free</option>
+                <option value="1:1">1:1 (Square)</option>
+                <option value="4:3">4:3</option>
+                <option value="16:9">16:9</option>
+                <option value="3:2">3:2</option>
+                <option value="2:3">2:3 (Portrait)</option>
+                <option value="9:16">9:16 (Story)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnApplyCrop">
+                Apply Crop
+              </button>
+              <button class="btn btn-ghost" id="btnCancelCrop">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resize Panel -->
+        <div class="panel" id="panelResize" style="display: none">
+          <div class="panel-header">
+            <h3>Resize</h3>
+          </div>
+          <div class="panel-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Width (px)</label>
+                <input type="number" id="resizeWidth" min="1" max="8000" />
+              </div>
+              <button
+                class="link-btn"
+                id="btnLockAspect"
+                title="Lock aspect ratio"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              </button>
+              <div class="form-group">
+                <label>Height (px)</label>
+                <input type="number" id="resizeHeight" min="1" max="8000" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Scale: <span id="resizeScaleLabel">100%</span></label>
+              <input
+                type="range"
+                id="resizeScale"
+                min="10"
+                max="200"
+                value="100"
+              />
+            </div>
+            <div class="form-group">
+              <label>Presets</label>
+              <div class="preset-grid">
+                <button class="preset-btn" data-w="1080" data-h="1080">
+                  1080×1080<br /><small>Instagram</small>
+                </button>
+                <button class="preset-btn" data-w="1200" data-h="630">
+                  1200×630<br /><small>Facebook</small>
+                </button>
+                <button class="preset-btn" data-w="1500" data-h="500">
+                  1500×500<br /><small>Twitter Header</small>
+                </button>
+                <button class="preset-btn" data-w="1080" data-h="1920">
+                  1080×1920<br /><small>Story</small>
+                </button>
+                <button class="preset-btn" data-w="1920" data-h="1080">
+                  1920×1080<br /><small>HD</small>
+                </button>
+                <button class="preset-btn" data-w="2560" data-h="1440">
+                  2560×1440<br /><small>2K</small>
+                </button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="btnApplyResize">
+              Apply Resize
+            </button>
+          </div>
+        </div>
+
+        <!-- Tune Panel -->
+        <div class="panel" id="panelTune" style="display: none">
+          <div class="panel-header">
+            <h3>Tune / Adjust</h3>
+          </div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label
+                >Brightness
+                <span class="slider-value" id="valBrightness">100%</span></label
+              >
+              <input
+                type="range"
+                id="sliderBrightness"
+                min="0"
+                max="200"
+                value="100"
+              />
+            </div>
+            <div class="form-group">
+              <label
+                >Contrast
+                <span class="slider-value" id="valContrast">100%</span></label
+              >
+              <input
+                type="range"
+                id="sliderContrast"
+                min="0"
+                max="200"
+                value="100"
+              />
+            </div>
+            <div class="form-group">
+              <label
+                >Saturation
+                <span class="slider-value" id="valSaturation">100%</span></label
+              >
+              <input
+                type="range"
+                id="sliderSaturation"
+                min="0"
+                max="200"
+                value="100"
+              />
+            </div>
+            <div class="form-group">
+              <label
+                >Hue Rotate
+                <span class="slider-value" id="valHue">0°</span></label
+              >
+              <input type="range" id="sliderHue" min="0" max="360" value="0" />
+            </div>
+            <div class="form-group">
+              <label
+                >Blur <span class="slider-value" id="valBlur">0px</span></label
+              >
+              <input type="range" id="sliderBlur" min="0" max="20" value="0" />
+            </div>
+            <div class="form-group">
+              <label
+                >Opacity
+                <span class="slider-value" id="valOpacity">100%</span></label
+              >
+              <input
+                type="range"
+                id="sliderOpacity"
+                min="0"
+                max="100"
+                value="100"
+              />
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnApplyTune">Apply</button>
+              <button class="btn btn-ghost" id="btnResetTune">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Image Info Panel -->
+        <div class="panel panel-info" id="panelInfo">
+          <div class="panel-header">
+            <h3>Image Info</h3>
+          </div>
+          <div class="panel-body">
+            <div class="info-row">
+              <span>Dimensions</span><span id="infoDimensions">—</span>
+            </div>
+            <div class="info-row">
+              <span>File Size</span><span id="infoFileSize">—</span>
+            </div>
+            <div class="info-row">
+              <span>Format</span><span id="infoFormat">—</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="modal-overlay" id="exportModal" style="display: none">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>Export Image</h3>
+          <button class="modal-close" id="btnCloseExport">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>File Name</label>
+            <input type="text" id="exportFilename" value="image" />
+          </div>
+          <div class="form-group">
+            <label>Format</label>
+            <select id="exportFormat">
+              <option value="png">PNG (Transparent)</option>
+              <option value="jpeg">JPEG</option>
+              <option value="webp">WebP</option>
+            </select>
+          </div>
+          <div class="form-group" id="exportQualityGroup">
+            <label>Quality: <span id="exportQualityLabel">92%</span></label>
+            <input
+              type="range"
+              id="exportQuality"
+              min="10"
+              max="100"
+              value="92"
+            />
+          </div>
+          <div class="export-preview" id="exportPreview">
+            <canvas id="exportCanvas"></canvas>
+          </div>
+          <div class="info-row">
+            <span>Estimated Size</span><span id="exportSize">—</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="btnCancelExport">Cancel</button>
+          <button class="btn btn-primary" id="btnDownload">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Download
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
