@@ -2,6 +2,7 @@
 //  BG Eraser Pro — Main Application
 //  Fully client-side, hostable on GitHub Pages
 // ============================================================
+
 let imglyRemoveBackground = null;
 let bgRemovalLoadPromise = null;
 
@@ -14,6 +15,7 @@ const BG_REMOVAL_CDN_URLS = [
 async function loadBgRemovalLib() {
   if (imglyRemoveBackground) return imglyRemoveBackground;
   if (bgRemovalLoadPromise) return bgRemovalLoadPromise;
+
   bgRemovalLoadPromise = (async () => {
     let lastError;
     for (const url of BG_REMOVAL_CDN_URLS) {
@@ -33,15 +35,16 @@ async function loadBgRemovalLib() {
     bgRemovalLoadPromise = null;
     throw lastError || new Error("All CDN sources failed");
   })();
+
   return bgRemovalLoadPromise;
 }
 
 // ===== State =====
 const state = {
-  originalImage: null, // Original HTMLImageElement
-  currentCanvas: null, // Current working canvas
-  foreground: null, // Foreground (bg-removed) as HTMLImageElement or canvas
-  background: null, // Background color or image
+  originalImage: null,
+  currentCanvas: null,
+  foreground: null,
+  background: null,
   bgType: "color",
   bgColor: "#ffffff",
   bgImage: null,
@@ -54,7 +57,7 @@ const state = {
   isCropping: false,
   aspectRatio: null,
   lockAspect: true,
-  originalFilename: "image", // Original uploaded filename (without extension)
+  originalFilename: "image",
   tuneValues: {
     brightness: 100,
     contrast: 100,
@@ -229,7 +232,6 @@ function loadImage(file) {
       state.foreground = null;
       state.background = null;
 
-      // Store original filename (without extension) for export
       const rawName = file.name || "image";
       const lastDot = rawName.lastIndexOf(".");
       state.originalFilename =
@@ -269,6 +271,7 @@ async function removeBackground() {
   }
   showLoading("Removing background...", 10);
   updateLoading("Loading AI library...", 12);
+
   try {
     if (!imglyRemoveBackground) {
       await loadBgRemovalLib();
@@ -285,12 +288,15 @@ async function removeBackground() {
     );
     return;
   }
+
   updateLoading("Preparing AI model (first run downloads ~40MB)...", 15);
+
   try {
     const blob = await new Promise((resolve) => {
       dom.mainCanvas.toBlob(resolve, "image/png");
     });
     updateLoading("Running AI background removal...", 30);
+
     const resultBlob = await imglyRemoveBackground(blob, {
       progress: (key, current, total) => {
         const pct = Math.round((current / total) * 60) + 30;
@@ -304,7 +310,9 @@ async function removeBackground() {
         quality: 1.0,
       },
     });
+
     updateLoading("Finalizing...", 95);
+
     const resultUrl = URL.createObjectURL(resultBlob);
     const resultImg = new Image();
     resultImg.onload = () => {
@@ -339,6 +347,7 @@ function applyBackground() {
   dom.mainCanvas.width = w;
   dom.mainCanvas.height = h;
   ctx.clearRect(0, 0, w, h);
+
   if (state.bgType === "color") {
     if (state.bgColor === "transparent") {
       // Leave transparent
@@ -349,6 +358,7 @@ function applyBackground() {
   } else if (state.bgType === "image" && state.bgImage) {
     drawBackgroundImage(w, h);
   }
+
   ctx.drawImage(state.foreground, 0, 0, w, h);
   saveState();
   updateInfo();
@@ -360,6 +370,7 @@ function drawBackgroundImage(canvasW, canvasH) {
   const bgImg = state.bgImage;
   const iw = bgImg.width;
   const ih = bgImg.height;
+
   if (state.bgFitMode === "stretch") {
     ctx.drawImage(bgImg, 0, 0, canvasW, canvasH);
   } else if (state.bgFitMode === "cover") {
@@ -390,7 +401,6 @@ let cropState = {
 
 function enterCropMode() {
   dom.cropOverlay.style.display = "block";
-  // Calculate canvas position within the overlay
   const canvasRect = dom.mainCanvas.getBoundingClientRect();
   const overlayRect = dom.cropOverlay.getBoundingClientRect();
   const canvasX = canvasRect.left - overlayRect.left;
@@ -398,7 +408,7 @@ function enterCropMode() {
   const cw = dom.mainCanvas.clientWidth;
   const ch = dom.mainCanvas.clientHeight;
   const margin = 20;
-  // Initialize crop selection relative to canvas position
+
   cropState.rect = {
     x: canvasX + margin,
     y: canvasY + margin,
@@ -427,37 +437,38 @@ function applyCrop() {
   const displayW = dom.mainCanvas.clientWidth;
   const displayH = dom.mainCanvas.clientHeight;
   const r = cropState.rect;
-  // Calculate canvas position within the overlay
+
   const canvasRect = dom.mainCanvas.getBoundingClientRect();
   const overlayRect = dom.cropOverlay.getBoundingClientRect();
   const offsetX = canvasRect.left - overlayRect.left;
   const offsetY = canvasRect.top - overlayRect.top;
-  // Convert overlay coords to canvas coords (subtract offset first)
+
   const scaleX = dom.mainCanvas.width / displayW;
   const scaleY = dom.mainCanvas.height / displayH;
   const sx = Math.round((r.x - offsetX) * scaleX);
   const sy = Math.round((r.y - offsetY) * scaleY);
   const sw = Math.round(r.w * scaleX);
   const sh = Math.round(r.h * scaleY);
-  // Clamp to valid bounds
+
   const clampedX = Math.max(0, Math.min(sx, dom.mainCanvas.width - 1));
   const clampedY = Math.max(0, Math.min(sy, dom.mainCanvas.height - 1));
   const clampedW = Math.min(sw, dom.mainCanvas.width - clampedX);
   const clampedH = Math.min(sh, dom.mainCanvas.height - clampedY);
+
   if (clampedW < 2 || clampedH < 2) {
     toast("Crop area too small", "error");
     return;
   }
-  // Get cropped image data
+
   const imageData = ctx.getImageData(clampedX, clampedY, clampedW, clampedH);
-  // Resize canvas
   dom.mainCanvas.width = clampedW;
   dom.mainCanvas.height = clampedH;
   ctx.putImageData(imageData, 0, 0);
-  // Update foreground if it exists
+
   if (state.foreground) {
     state.foreground = null;
   }
+
   saveState();
   updateInfo();
   fitCanvasToView();
@@ -468,11 +479,13 @@ function applyCrop() {
 // Crop mouse handlers
 function initCropHandlers() {
   const overlay = dom.cropOverlay;
+
   overlay.addEventListener("mousedown", (e) => {
     const rect = overlay.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const handle = e.target.dataset?.handle;
+
     if (handle) {
       cropState.dragging = true;
       cropState.handle = handle;
@@ -482,6 +495,7 @@ function initCropHandlers() {
       e.preventDefault();
       return;
     }
+
     const r = cropState.rect;
     if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
       cropState.dragging = true;
@@ -492,6 +506,7 @@ function initCropHandlers() {
       e.preventDefault();
       return;
     }
+
     cropState.dragging = true;
     cropState.handle = "new";
     cropState.startX = x;
@@ -499,6 +514,7 @@ function initCropHandlers() {
     cropState.rect = { x, y, w: 0, h: 0 };
     e.preventDefault();
   });
+
   document.addEventListener("mousemove", (e) => {
     if (!cropState.dragging) return;
     const rect = dom.cropOverlay.getBoundingClientRect();
@@ -508,6 +524,7 @@ function initCropHandlers() {
     const dy = y - cropState.startY;
     const sr = cropState.startRect;
     const aspect = state.aspectRatio;
+
     let newRect;
     if (cropState.handle === "new") {
       let w = x - cropState.startX;
@@ -560,14 +577,17 @@ function initCropHandlers() {
         }
       }
     }
+
     const bounds = dom.cropOverlay.getBoundingClientRect();
     newRect.x = Math.max(0, Math.min(newRect.x, bounds.width - 10));
     newRect.y = Math.max(0, Math.min(newRect.y, bounds.height - 10));
     newRect.w = Math.min(newRect.w, bounds.width - newRect.x);
     newRect.h = Math.min(newRect.h, bounds.height - newRect.y);
+
     cropState.rect = newRect;
     updateCropSelection();
   });
+
   document.addEventListener("mouseup", () => {
     cropState.dragging = false;
     cropState.handle = null;
@@ -586,11 +606,13 @@ function applyResize() {
     toast("Maximum dimension is 8000px", "error");
     return;
   }
+
   const tempCanvas = document.createElement("canvas");
   const tempCtx = tempCanvas.getContext("2d");
   tempCanvas.width = dom.mainCanvas.width;
   tempCanvas.height = dom.mainCanvas.height;
   tempCtx.drawImage(dom.mainCanvas, 0, 0);
+
   dom.mainCanvas.width = w;
   dom.mainCanvas.height = h;
   ctx.clearRect(0, 0, w, h);
@@ -605,12 +627,14 @@ function applyResize() {
     w,
     h,
   );
+
   if (state.foreground) {
     const fgTempCanvas = document.createElement("canvas");
     const fgTempCtx = fgTempCanvas.getContext("2d");
     fgTempCanvas.width = state.foreground.width;
     fgTempCanvas.height = state.foreground.height;
     fgTempCtx.drawImage(state.foreground, 0, 0);
+
     const newFgCanvas = document.createElement("canvas");
     const newFgCtx = newFgCanvas.getContext("2d");
     newFgCanvas.width = w;
@@ -626,17 +650,18 @@ function applyResize() {
       w,
       h,
     );
+
     const fgImg = new Image();
     fgImg.onload = () => {
       state.foreground = fgImg;
     };
     fgImg.src = newFgCanvas.toDataURL();
   }
+
   saveState();
   updateInfo();
   fitCanvasToView();
 
-  // Update base dimensions for future scaling
   state.resizeBaseWidth = w;
   state.resizeBaseHeight = h;
   $("#resizeScale").value = 100;
@@ -660,6 +685,7 @@ function applyTune() {
     `opacity(${t.opacity}%)`,
   ].join(" ");
   tempCtx.drawImage(dom.mainCanvas, 0, 0);
+
   ctx.clearRect(0, 0, dom.mainCanvas.width, dom.mainCanvas.height);
   ctx.drawImage(tempCanvas, 0, 0);
   saveState();
@@ -711,7 +737,6 @@ function updateCanvasFilter() {
 // ===== Export =====
 function openExportModal() {
   dom.exportModal.style.display = "flex";
-  // Set default filename: "BG Eraser Pro" prefix + original uploaded name
   dom.exportFilename.value = `BG Eraser Pro - ${state.originalFilename}`;
   updateExportPreview();
 }
@@ -724,14 +749,17 @@ function updateExportPreview() {
   const format = dom.exportFormat.value;
   const quality = parseInt(dom.exportQuality.value) / 100;
   dom.exportQualityGroup.style.display = format === "png" ? "none" : "block";
+
   const previewCanvas = dom.exportCanvas;
   previewCanvas.width = dom.mainCanvas.width;
   previewCanvas.height = dom.mainCanvas.height;
   const pCtx = previewCanvas.getContext("2d");
+
   if (format === "jpeg") {
     pCtx.fillStyle = "#ffffff";
     pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
   }
+
   const t = state.tuneValues;
   pCtx.filter = [
     `brightness(${t.brightness}%)`,
@@ -743,12 +771,14 @@ function updateExportPreview() {
   ].join(" ");
   pCtx.drawImage(dom.mainCanvas, 0, 0);
   pCtx.filter = "none";
+
   const mimeType =
     format === "jpeg"
       ? "image/jpeg"
       : format === "webp"
         ? "image/webp"
         : "image/png";
+
   previewCanvas.toBlob(
     (blob) => {
       if (blob) {
@@ -771,14 +801,17 @@ function downloadExport() {
         ? "image/webp"
         : "image/png";
   const ext = format === "jpeg" ? "jpg" : format;
+
   const exportCanvas = document.createElement("canvas");
   const exportCtx = exportCanvas.getContext("2d");
   exportCanvas.width = dom.mainCanvas.width;
   exportCanvas.height = dom.mainCanvas.height;
+
   if (format === "jpeg") {
     exportCtx.fillStyle = "#ffffff";
     exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
   }
+
   const t = state.tuneValues;
   exportCtx.filter = [
     `brightness(${t.brightness}%)`,
@@ -789,6 +822,7 @@ function downloadExport() {
     `opacity(${t.opacity}%)`,
   ].join(" ");
   exportCtx.drawImage(dom.mainCanvas, 0, 0);
+
   exportCanvas.toBlob(
     (blob) => {
       const url = URL.createObjectURL(blob);
@@ -814,6 +848,7 @@ function switchTool(toolName) {
     btn.classList.toggle("active", btn.dataset.tool === toolName);
   });
   $$(".sidebar-right .panel").forEach((p) => (p.style.display = "none"));
+
   switch (toolName) {
     case "remove-bg":
       dom.panelRemoveBg.style.display = "block";
@@ -830,14 +865,12 @@ function switchTool(toolName) {
     case "resize":
       dom.panelResize.style.display = "block";
       exitCropMode();
-      // Set current dimensions and store as base for scale calculations
       const currentW = dom.mainCanvas.width;
       const currentH = dom.mainCanvas.height;
       state.resizeBaseWidth = currentW;
       state.resizeBaseHeight = currentH;
       $("#resizeWidth").value = currentW;
       $("#resizeHeight").value = currentH;
-      // Reset scale slider to 100%
       $("#resizeScale").value = 100;
       $("#resizeScaleLabel").textContent = "100%";
       break;
@@ -847,6 +880,76 @@ function switchTool(toolName) {
       break;
   }
   dom.panelInfo.style.display = "block";
+}
+
+// ============================================================
+// 📱 MOBILE DRAWER TOGGLE (NEW)
+// ============================================================
+function initMobileDrawers() {
+  const leftSidebar = document.querySelector(".sidebar-left");
+  const rightSidebar = document.querySelector(".sidebar-right");
+  const toggleLeft = document.querySelector(".menu-toggle-left");
+  const toggleRight = document.querySelector(".menu-toggle-right");
+  const backdrop = document.getElementById("drawerBackdrop");
+
+  // Gracefully exit if any element is missing (e.g., old HTML)
+  if (!toggleLeft || !toggleRight || !backdrop) {
+    console.warn("[mobile-drawer] Missing toggle or backdrop element");
+    return;
+  }
+
+  function closeDrawers() {
+    leftSidebar?.classList.remove("open");
+    rightSidebar?.classList.remove("open");
+    backdrop.classList.remove("active");
+  }
+
+  function openLeftDrawer() {
+    const isOpen = leftSidebar.classList.toggle("open");
+    rightSidebar.classList.remove("open");
+    backdrop.classList.toggle("active", isOpen);
+  }
+
+  function openRightDrawer() {
+    const isOpen = rightSidebar.classList.toggle("open");
+    leftSidebar.classList.remove("open");
+    backdrop.classList.toggle("active", isOpen);
+  }
+
+  toggleLeft.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openLeftDrawer();
+  });
+
+  toggleRight.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openRightDrawer();
+  });
+
+  backdrop.addEventListener("click", closeDrawers);
+
+  // Auto-close drawer when a tool is clicked (mobile UX)
+  document.querySelectorAll(".tool-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (window.innerWidth <= 600) {
+        closeDrawers();
+      }
+    });
+  });
+
+  // Close on Escape key
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeDrawers();
+    }
+  });
+
+  // Close drawers when resizing past mobile breakpoint
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 600) {
+      closeDrawers();
+    }
+  });
 }
 
 // ===== Event Listeners =====
@@ -866,6 +969,7 @@ function initEventListeners() {
     e.preventDefault();
     dom.fileInput.click();
   });
+
   $("#btnWelcomeOpen").addEventListener("click", (e) => {
     e.preventDefault();
     dom.fileInput.click();
@@ -895,6 +999,7 @@ function initEventListeners() {
     },
     false,
   );
+
   document.addEventListener(
     "dragleave",
     (e) => {
@@ -906,6 +1011,7 @@ function initEventListeners() {
     },
     false,
   );
+
   document.addEventListener(
     "drop",
     (e) => {
@@ -926,7 +1032,6 @@ function initEventListeners() {
 
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
-
   $("#btnReset").addEventListener("click", () => {
     if (!state.originalImage) return;
     dom.mainCanvas.width = state.originalImage.width;
@@ -946,6 +1051,7 @@ function initEventListeners() {
   $("#btnCloseExport").addEventListener("click", closeExportModal);
   $("#btnCancelExport").addEventListener("click", closeExportModal);
   $("#btnDownload").addEventListener("click", downloadExport);
+
   dom.exportFormat.addEventListener("change", updateExportPreview);
   dom.exportQuality.addEventListener("input", () => {
     dom.exportQualityLabel.textContent = dom.exportQuality.value + "%";
@@ -974,6 +1080,7 @@ function initEventListeners() {
     state.bgColor = e.target.value;
     $("#bgColorHex").value = e.target.value;
   });
+
   $("#bgColorHex").addEventListener("change", (e) => {
     const val = e.target.value;
     if (/^#[0-9a-fA-F]{6}$/.test(val)) {
@@ -998,11 +1105,13 @@ function initEventListeners() {
   $("#bgImageUpload").addEventListener("click", () =>
     $("#bgImageInput").click(),
   );
+
   $("#bgImageUpload").addEventListener("drop", (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer.files[0]) loadBgImage(e.dataTransfer.files[0]);
   });
+
   $("#bgImageInput").addEventListener("change", (e) => {
     if (e.target.files[0]) loadBgImage(e.target.files[0]);
   });
@@ -1022,35 +1131,37 @@ function initEventListeners() {
       state.aspectRatio = w / h;
     }
   });
+
   $("#btnApplyCrop").addEventListener("click", applyCrop);
   $("#btnCancelCrop").addEventListener("click", exitCropMode);
 
   // Resize
   const resizeW = $("#resizeWidth");
   const resizeH = $("#resizeHeight");
+
   resizeW.addEventListener("input", () => {
     if (state.lockAspect) {
       const ratio = dom.mainCanvas.height / dom.mainCanvas.width;
       resizeH.value = Math.round(parseInt(resizeW.value) * ratio) || "";
     }
   });
+
   resizeH.addEventListener("input", () => {
     if (state.lockAspect) {
       const ratio = dom.mainCanvas.width / dom.mainCanvas.height;
       resizeW.value = Math.round(parseInt(resizeH.value) * ratio) || "";
     }
   });
+
   $("#btnLockAspect").addEventListener("click", () => {
     state.lockAspect = !state.lockAspect;
     $("#btnLockAspect").classList.toggle("locked", state.lockAspect);
   });
   $("#btnLockAspect").classList.add("locked");
 
-  // Resize scale slider - now updates width/height
   $("#resizeScale").addEventListener("input", (e) => {
     const scale = parseInt(e.target.value);
     $("#resizeScaleLabel").textContent = scale + "%";
-    // Update width and height based on scale percentage
     const baseW = state.resizeBaseWidth || dom.mainCanvas.width;
     const baseH = state.resizeBaseHeight || dom.mainCanvas.height;
     const newW = Math.round((baseW * scale) / 100);
@@ -1077,6 +1188,7 @@ function initEventListeners() {
     sliderBlur: "blur",
     sliderOpacity: "opacity",
   };
+
   Object.entries(tuneSliders).forEach(([sliderId, key]) => {
     $(`#${sliderId}`).addEventListener("input", (e) => {
       state.tuneValues[key] = parseInt(e.target.value);
@@ -1125,6 +1237,9 @@ function initEventListeners() {
   dom.exportModal.addEventListener("click", (e) => {
     if (e.target === dom.exportModal) closeExportModal();
   });
+
+  // ===== 📱 Initialize Mobile Drawers =====
+  initMobileDrawers();
 }
 
 // ===== Background Image Loading =====
@@ -1151,4 +1266,5 @@ function init() {
   switchTool("remove-bg");
   dom.panelInfo.style.display = "block";
 }
+
 init();

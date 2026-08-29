@@ -18,6 +18,9 @@
     <!-- ===== Top Bar ===== -->
     <header class="topbar">
       <div class="topbar-left">
+        <button class="menu-toggle menu-toggle-left" aria-label="Toggle tools">
+          ☰
+        </button>
         <div class="logo">
           <span class="logo-icon">✂️</span>
           <span>BG Eraser <span class="logo-pro">Pro</span></span>
@@ -90,6 +93,9 @@
         </button>
       </div>
       <div class="topbar-right">
+        <button class="menu-toggle menu-toggle-right" aria-label="Toggle panel">
+          ⚙️
+        </button>
         <button class="btn btn-primary" id="btnExport">
           <svg
             width="14"
@@ -682,5 +688,8 @@
     </footer>
 
     <script type="module" src="app.js"></script>
+
+    <!-- Drawer Backdrop (for mobile) -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
   </body>
 </html>
