@@ -2,31 +2,37 @@
 //  BG Eraser Pro — Main Application
 //  Fully client-side, hostable on GitHub Pages
 // ============================================================
-
-// NOTE: @imgly/background-removal is now loaded lazily (see loadBgRemovalLib
-// below) instead of via a static top-level import. A static top-level import
-// of a remote URL means: if that CDN request fails for ANY reason (opened via
-// file:// instead of a local server, no internet, CDN hiccup, an ad-blocker,
-// etc.), the browser aborts loading this ENTIRE module — none of the code
-// below runs, including init() at the bottom which wires up file upload,
-// drag-and-drop, and every button. That looked like "upload/drag-drop is
-// broken" but was really "the whole script never started."
 let imglyRemoveBackground = null;
 let bgRemovalLoadPromise = null;
 
-function loadBgRemovalLib() {
-  if (!bgRemovalLoadPromise) {
-    bgRemovalLoadPromise =
-      import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm")
-        .then((mod) => {
-          imglyRemoveBackground = mod.default;
-          return imglyRemoveBackground;
-        })
-        .catch((err) => {
-          bgRemovalLoadPromise = null; // allow retry on next click
-          throw err;
-        });
-  }
+const BG_REMOVAL_CDN_URLS = [
+  "https://esm.sh/@imgly/background-removal@1.4.5?bundle",
+  "https://esm.sh/@imgly/background-removal@1.4.5",
+  "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm",
+];
+
+async function loadBgRemovalLib() {
+  if (imglyRemoveBackground) return imglyRemoveBackground;
+  if (bgRemovalLoadPromise) return bgRemovalLoadPromise;
+  bgRemovalLoadPromise = (async () => {
+    let lastError;
+    for (const url of BG_REMOVAL_CDN_URLS) {
+      try {
+        console.log("[bg-removal] trying CDN:", url);
+        const mod = await import(/* @vite-ignore */ url);
+        const fn = mod.default || mod.removeBackground;
+        if (!fn) throw new Error("Module loaded but no export found");
+        imglyRemoveBackground = fn;
+        console.log("[bg-removal] loaded successfully from:", url);
+        return imglyRemoveBackground;
+      } catch (err) {
+        console.warn("[bg-removal] CDN failed:", url, err);
+        lastError = err;
+      }
+    }
+    bgRemovalLoadPromise = null;
+    throw lastError || new Error("All CDN sources failed");
+  })();
   return bgRemovalLoadPromise;
 }
 
@@ -48,6 +54,7 @@ const state = {
   isCropping: false,
   aspectRatio: null,
   lockAspect: true,
+  originalFilename: "image", // Original uploaded filename (without extension)
   tuneValues: {
     brightness: 100,
     contrast: 100,
@@ -75,18 +82,15 @@ const dom = {
   progressFill: $("#progressFill"),
   workspace: $("#workspace"),
   toastContainer: $("#toastContainer"),
-  // Panels
   panelRemoveBg: $("#panelRemoveBg"),
   panelReplaceBg: $("#panelReplaceBg"),
   panelCrop: $("#panelCrop"),
   panelResize: $("#panelResize"),
   panelTune: $("#panelTune"),
   panelInfo: $("#panelInfo"),
-  // Info
   infoDimensions: $("#infoDimensions"),
   infoFileSize: $("#infoFileSize"),
   infoFormat: $("#infoFormat"),
-  // Export
   exportModal: $("#exportModal"),
   exportCanvas: $("#exportCanvas"),
   exportFilename: $("#exportFilename"),
@@ -142,9 +146,7 @@ function formatBytes(bytes) {
 
 // ===== History (Undo/Redo) =====
 function saveState() {
-  // Save current canvas as image data
   const dataUrl = dom.mainCanvas.toDataURL("image/png");
-  // Trim future states
   state.history = state.history.slice(0, state.historyIndex + 1);
   state.history.push(dataUrl);
   if (state.history.length > state.maxHistory) {
@@ -188,13 +190,10 @@ function fitCanvasToView() {
   const maxH = container.clientHeight - 48;
   const cw = dom.mainCanvas.width;
   const ch = dom.mainCanvas.height;
-
   if (cw === 0 || ch === 0) return;
-
   const scale = Math.min(maxW / cw, maxH / ch, 1);
   const displayW = Math.round(cw * scale);
   const displayH = Math.round(ch * scale);
-
   dom.mainCanvas.style.width = displayW + "px";
   dom.mainCanvas.style.height = displayH + "px";
   dom.checkerboard.style.width = displayW + "px";
@@ -203,7 +202,6 @@ function fitCanvasToView() {
 
 function updateInfo() {
   dom.infoDimensions.textContent = `${dom.mainCanvas.width} × ${dom.mainCanvas.height}`;
-  // Estimate file size
   try {
     const dataUrl = dom.mainCanvas.toDataURL("image/png");
     const size = Math.round(
@@ -222,9 +220,7 @@ function loadImage(file) {
     toast("Please select a valid image file", "error");
     return;
   }
-
   showLoading("Loading image...");
-
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -233,27 +229,27 @@ function loadImage(file) {
       state.foreground = null;
       state.background = null;
 
-      // Set canvas size
+      // Store original filename (without extension) for export
+      const rawName = file.name || "image";
+      const lastDot = rawName.lastIndexOf(".");
+      state.originalFilename =
+        lastDot > 0 ? rawName.substring(0, lastDot) : rawName;
+
       dom.mainCanvas.width = img.width;
       dom.mainCanvas.height = img.height;
       ctx.clearRect(0, 0, img.width, img.height);
       ctx.drawImage(img, 0, 0);
 
-      // Show canvas, hide welcome
       dom.welcomeScreen.style.display = "none";
       dom.canvasContainer.style.display = "flex";
 
-      // Reset history
       state.history = [];
       state.historyIndex = -1;
       saveState();
-
       updateInfo();
       fitCanvasToView();
       hideLoading();
       toast("Image loaded successfully", "success");
-
-      // Reset tune values
       resetTuneValues();
     };
     img.onerror = () => {
@@ -271,34 +267,30 @@ async function removeBackground() {
     toast("Please open an image first", "error");
     return;
   }
-
   showLoading("Removing background...", 10);
   updateLoading("Loading AI library...", 12);
-
   try {
     if (!imglyRemoveBackground) {
       await loadBgRemovalLib();
     }
   } catch (err) {
-    console.error("Failed to load background-removal library:", err);
+    console.error(
+      "Failed to load background-removal library from all CDN sources:",
+      err,
+    );
     hideLoading();
     toast(
-      "Couldn't load the AI background-removal library. Check your internet connection (this tool must be served over http/https, not opened as a local file).",
+      "Couldn't load the AI library from any source (esm.sh or jsdelivr). Try refreshing, or check the browser console (F12) for the exact error.",
       "error",
     );
     return;
   }
-
   updateLoading("Preparing AI model (first run downloads ~40MB)...", 15);
-
   try {
-    // Get current canvas as blob
     const blob = await new Promise((resolve) => {
       dom.mainCanvas.toBlob(resolve, "image/png");
     });
-
     updateLoading("Running AI background removal...", 30);
-
     const resultBlob = await imglyRemoveBackground(blob, {
       progress: (key, current, total) => {
         const pct = Math.round((current / total) * 60) + 30;
@@ -312,10 +304,7 @@ async function removeBackground() {
         quality: 1.0,
       },
     });
-
     updateLoading("Finalizing...", 95);
-
-    // Load result
     const resultUrl = URL.createObjectURL(resultBlob);
     const resultImg = new Image();
     resultImg.onload = () => {
@@ -323,10 +312,7 @@ async function removeBackground() {
       dom.mainCanvas.height = resultImg.height;
       ctx.clearRect(0, 0, resultImg.width, resultImg.height);
       ctx.drawImage(resultImg, 0, 0);
-
-      // Store foreground
       state.foreground = resultImg;
-
       saveState();
       updateInfo();
       fitCanvasToView();
@@ -348,14 +334,11 @@ function applyBackground() {
     toast("Remove the background first before replacing it", "error");
     return;
   }
-
   const w = state.foreground.width || dom.mainCanvas.width;
   const h = state.foreground.height || dom.mainCanvas.height;
-
   dom.mainCanvas.width = w;
   dom.mainCanvas.height = h;
   ctx.clearRect(0, 0, w, h);
-
   if (state.bgType === "color") {
     if (state.bgColor === "transparent") {
       // Leave transparent
@@ -366,10 +349,7 @@ function applyBackground() {
   } else if (state.bgType === "image" && state.bgImage) {
     drawBackgroundImage(w, h);
   }
-
-  // Draw foreground on top
   ctx.drawImage(state.foreground, 0, 0, w, h);
-
   saveState();
   updateInfo();
   fitCanvasToView();
@@ -380,7 +360,6 @@ function drawBackgroundImage(canvasW, canvasH) {
   const bgImg = state.bgImage;
   const iw = bgImg.width;
   const ih = bgImg.height;
-
   if (state.bgFitMode === "stretch") {
     ctx.drawImage(bgImg, 0, 0, canvasW, canvasH);
   } else if (state.bgFitMode === "cover") {
@@ -391,7 +370,6 @@ function drawBackgroundImage(canvasW, canvasH) {
     const sy = (ih - sh) / 2;
     ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
   } else {
-    // contain
     const scale = Math.min(canvasW / iw, canvasH / ih);
     const dw = iw * scale;
     const dh = ih * scale;
@@ -412,18 +390,21 @@ let cropState = {
 
 function enterCropMode() {
   dom.cropOverlay.style.display = "block";
-  // Initialize crop selection to full canvas
+  // Calculate canvas position within the overlay
+  const canvasRect = dom.mainCanvas.getBoundingClientRect();
+  const overlayRect = dom.cropOverlay.getBoundingClientRect();
+  const canvasX = canvasRect.left - overlayRect.left;
+  const canvasY = canvasRect.top - overlayRect.top;
   const cw = dom.mainCanvas.clientWidth;
   const ch = dom.mainCanvas.clientHeight;
   const margin = 20;
-
+  // Initialize crop selection relative to canvas position
   cropState.rect = {
-    x: margin,
-    y: margin,
+    x: canvasX + margin,
+    y: canvasY + margin,
     w: cw - margin * 2,
     h: ch - margin * 2,
   };
-
   updateCropSelection();
 }
 
@@ -443,42 +424,40 @@ function updateCropSelection() {
 
 function applyCrop() {
   if (!cropState.rect) return;
-
   const displayW = dom.mainCanvas.clientWidth;
   const displayH = dom.mainCanvas.clientHeight;
   const r = cropState.rect;
-
-  // Convert display coords to canvas coords
+  // Calculate canvas position within the overlay
+  const canvasRect = dom.mainCanvas.getBoundingClientRect();
+  const overlayRect = dom.cropOverlay.getBoundingClientRect();
+  const offsetX = canvasRect.left - overlayRect.left;
+  const offsetY = canvasRect.top - overlayRect.top;
+  // Convert overlay coords to canvas coords (subtract offset first)
   const scaleX = dom.mainCanvas.width / displayW;
   const scaleY = dom.mainCanvas.height / displayH;
-
-  const sx = Math.round(r.x * scaleX);
-  const sy = Math.round(r.y * scaleY);
+  const sx = Math.round((r.x - offsetX) * scaleX);
+  const sy = Math.round((r.y - offsetY) * scaleY);
   const sw = Math.round(r.w * scaleX);
   const sh = Math.round(r.h * scaleY);
-
-  if (sw < 2 || sh < 2) {
+  // Clamp to valid bounds
+  const clampedX = Math.max(0, Math.min(sx, dom.mainCanvas.width - 1));
+  const clampedY = Math.max(0, Math.min(sy, dom.mainCanvas.height - 1));
+  const clampedW = Math.min(sw, dom.mainCanvas.width - clampedX);
+  const clampedH = Math.min(sh, dom.mainCanvas.height - clampedY);
+  if (clampedW < 2 || clampedH < 2) {
     toast("Crop area too small", "error");
     return;
   }
-
   // Get cropped image data
-  const imageData = ctx.getImageData(sx, sy, sw, sh);
-
+  const imageData = ctx.getImageData(clampedX, clampedY, clampedW, clampedH);
   // Resize canvas
-  dom.mainCanvas.width = sw;
-  dom.mainCanvas.height = sh;
+  dom.mainCanvas.width = clampedW;
+  dom.mainCanvas.height = clampedH;
   ctx.putImageData(imageData, 0, 0);
-
   // Update foreground if it exists
   if (state.foreground) {
-    const fgCanvas = document.createElement("canvas");
-    const fgCtx = fgCanvas.getContext("2d");
-    // We need to re-crop the foreground too if it exists
-    // For simplicity, we'll clear the foreground reference
     state.foreground = null;
   }
-
   saveState();
   updateInfo();
   fitCanvasToView();
@@ -489,13 +468,10 @@ function applyCrop() {
 // Crop mouse handlers
 function initCropHandlers() {
   const overlay = dom.cropOverlay;
-
   overlay.addEventListener("mousedown", (e) => {
     const rect = overlay.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-
-    // Check if clicking a handle
     const handle = e.target.dataset?.handle;
     if (handle) {
       cropState.dragging = true;
@@ -506,8 +482,6 @@ function initCropHandlers() {
       e.preventDefault();
       return;
     }
-
-    // Check if inside current selection
     const r = cropState.rect;
     if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
       cropState.dragging = true;
@@ -518,8 +492,6 @@ function initCropHandlers() {
       e.preventDefault();
       return;
     }
-
-    // Start new selection
     cropState.dragging = true;
     cropState.handle = "new";
     cropState.startX = x;
@@ -527,10 +499,8 @@ function initCropHandlers() {
     cropState.rect = { x, y, w: 0, h: 0 };
     e.preventDefault();
   });
-
   document.addEventListener("mousemove", (e) => {
     if (!cropState.dragging) return;
-
     const rect = dom.cropOverlay.getBoundingClientRect();
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
     const y = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
@@ -538,22 +508,18 @@ function initCropHandlers() {
     const dy = y - cropState.startY;
     const sr = cropState.startRect;
     const aspect = state.aspectRatio;
-
     let newRect;
-
     if (cropState.handle === "new") {
       let w = x - cropState.startX;
       let h = y - cropState.startY;
       let nx = cropState.startX;
       let ny = cropState.startY;
-
       if (aspect) {
         h = w / aspect;
         if (y < cropState.startY) {
           h = -Math.abs(h);
         }
       }
-
       newRect = {
         x: w < 0 ? nx + w : nx,
         y: h < 0 ? ny + h : ny,
@@ -570,7 +536,6 @@ function initCropHandlers() {
     } else {
       newRect = { ...sr };
       const h = cropState.handle;
-
       if (h.includes("w")) {
         newRect.x = sr.x + dx;
         newRect.w = sr.w - dx;
@@ -585,16 +550,8 @@ function initCropHandlers() {
       if (h.includes("s")) {
         newRect.h = sr.h + dy;
       }
-
-      // Enforce minimum size
-      if (newRect.w < 10) {
-        newRect.w = 10;
-      }
-      if (newRect.h < 10) {
-        newRect.h = 10;
-      }
-
-      // Enforce aspect ratio
+      if (newRect.w < 10) newRect.w = 10;
+      if (newRect.h < 10) newRect.h = 10;
       if (aspect) {
         if (h === "n" || h === "s") {
           newRect.w = newRect.h * aspect;
@@ -603,18 +560,14 @@ function initCropHandlers() {
         }
       }
     }
-
-    // Clamp to bounds
     const bounds = dom.cropOverlay.getBoundingClientRect();
     newRect.x = Math.max(0, Math.min(newRect.x, bounds.width - 10));
     newRect.y = Math.max(0, Math.min(newRect.y, bounds.height - 10));
     newRect.w = Math.min(newRect.w, bounds.width - newRect.x);
     newRect.h = Math.min(newRect.h, bounds.height - newRect.y);
-
     cropState.rect = newRect;
     updateCropSelection();
   });
-
   document.addEventListener("mouseup", () => {
     cropState.dragging = false;
     cropState.handle = null;
@@ -625,25 +578,19 @@ function initCropHandlers() {
 function applyResize() {
   const w = parseInt($("#resizeWidth").value);
   const h = parseInt($("#resizeHeight").value);
-
   if (!w || !h || w < 1 || h < 1) {
     toast("Please enter valid dimensions", "error");
     return;
   }
-
   if (w > 8000 || h > 8000) {
     toast("Maximum dimension is 8000px", "error");
     return;
   }
-
-  // Create temp canvas with current content
   const tempCanvas = document.createElement("canvas");
   const tempCtx = tempCanvas.getContext("2d");
   tempCanvas.width = dom.mainCanvas.width;
   tempCanvas.height = dom.mainCanvas.height;
   tempCtx.drawImage(dom.mainCanvas, 0, 0);
-
-  // Resize main canvas
   dom.mainCanvas.width = w;
   dom.mainCanvas.height = h;
   ctx.clearRect(0, 0, w, h);
@@ -658,15 +605,12 @@ function applyResize() {
     w,
     h,
   );
-
-  // Update foreground reference
   if (state.foreground) {
     const fgTempCanvas = document.createElement("canvas");
     const fgTempCtx = fgTempCanvas.getContext("2d");
     fgTempCanvas.width = state.foreground.width;
     fgTempCanvas.height = state.foreground.height;
     fgTempCtx.drawImage(state.foreground, 0, 0);
-
     const newFgCanvas = document.createElement("canvas");
     const newFgCtx = newFgCanvas.getContext("2d");
     newFgCanvas.width = w;
@@ -682,36 +626,31 @@ function applyResize() {
       w,
       h,
     );
-
     const fgImg = new Image();
     fgImg.onload = () => {
       state.foreground = fgImg;
     };
     fgImg.src = newFgCanvas.toDataURL();
   }
-
   saveState();
   updateInfo();
   fitCanvasToView();
 
-  // Update resize inputs
+  // Update base dimensions for future scaling
+  state.resizeBaseWidth = w;
+  state.resizeBaseHeight = h;
   $("#resizeScale").value = 100;
   $("#resizeScaleLabel").textContent = "100%";
-
   toast(`Resized to ${w}×${h}`, "success");
 }
 
 // ===== Tune / Adjust =====
 function applyTune() {
   const t = state.tuneValues;
-
-  // Create temp canvas
   const tempCanvas = document.createElement("canvas");
   const tempCtx = tempCanvas.getContext("2d");
   tempCanvas.width = dom.mainCanvas.width;
   tempCanvas.height = dom.mainCanvas.height;
-
-  // Apply filters
   tempCtx.filter = [
     `brightness(${t.brightness}%)`,
     `contrast(${t.contrast}%)`,
@@ -720,13 +659,9 @@ function applyTune() {
     `blur(${t.blur}px)`,
     `opacity(${t.opacity}%)`,
   ].join(" ");
-
   tempCtx.drawImage(dom.mainCanvas, 0, 0);
-
-  // Copy back
   ctx.clearRect(0, 0, dom.mainCanvas.width, dom.mainCanvas.height);
   ctx.drawImage(tempCanvas, 0, 0);
-
   saveState();
   resetTuneValues();
   toast("Adjustments applied!", "success");
@@ -776,6 +711,8 @@ function updateCanvasFilter() {
 // ===== Export =====
 function openExportModal() {
   dom.exportModal.style.display = "flex";
+  // Set default filename: "BG Eraser Pro" prefix + original uploaded name
+  dom.exportFilename.value = `BG Eraser Pro - ${state.originalFilename}`;
   updateExportPreview();
 }
 
@@ -786,22 +723,15 @@ function closeExportModal() {
 function updateExportPreview() {
   const format = dom.exportFormat.value;
   const quality = parseInt(dom.exportQuality.value) / 100;
-
   dom.exportQualityGroup.style.display = format === "png" ? "none" : "block";
-
-  // Draw preview
   const previewCanvas = dom.exportCanvas;
   previewCanvas.width = dom.mainCanvas.width;
   previewCanvas.height = dom.mainCanvas.height;
   const pCtx = previewCanvas.getContext("2d");
-
-  // If JPEG, fill white background
   if (format === "jpeg") {
     pCtx.fillStyle = "#ffffff";
     pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
   }
-
-  // Apply current filter
   const t = state.tuneValues;
   pCtx.filter = [
     `brightness(${t.brightness}%)`,
@@ -811,11 +741,8 @@ function updateExportPreview() {
     `blur(${t.blur}px)`,
     `opacity(${t.opacity}%)`,
   ].join(" ");
-
   pCtx.drawImage(dom.mainCanvas, 0, 0);
   pCtx.filter = "none";
-
-  // Estimate size
   const mimeType =
     format === "jpeg"
       ? "image/jpeg"
@@ -844,18 +771,14 @@ function downloadExport() {
         ? "image/webp"
         : "image/png";
   const ext = format === "jpeg" ? "jpg" : format;
-
-  // Create export canvas with filters applied
   const exportCanvas = document.createElement("canvas");
   const exportCtx = exportCanvas.getContext("2d");
   exportCanvas.width = dom.mainCanvas.width;
   exportCanvas.height = dom.mainCanvas.height;
-
   if (format === "jpeg") {
     exportCtx.fillStyle = "#ffffff";
     exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
   }
-
   const t = state.tuneValues;
   exportCtx.filter = [
     `brightness(${t.brightness}%)`,
@@ -865,9 +788,7 @@ function downloadExport() {
     `blur(${t.blur}px)`,
     `opacity(${t.opacity}%)`,
   ].join(" ");
-
   exportCtx.drawImage(dom.mainCanvas, 0, 0);
-
   exportCanvas.toBlob(
     (blob) => {
       const url = URL.createObjectURL(blob);
@@ -889,16 +810,10 @@ function downloadExport() {
 // ===== Tool Switching =====
 function switchTool(toolName) {
   state.currentTool = toolName;
-
-  // Update tool buttons
   $$(".tool-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tool === toolName);
   });
-
-  // Hide all panels
   $$(".sidebar-right .panel").forEach((p) => (p.style.display = "none"));
-
-  // Show relevant panel
   switch (toolName) {
     case "remove-bg":
       dom.panelRemoveBg.style.display = "block";
@@ -915,28 +830,27 @@ function switchTool(toolName) {
     case "resize":
       dom.panelResize.style.display = "block";
       exitCropMode();
-      // Set current dimensions
-      $("#resizeWidth").value = dom.mainCanvas.width;
-      $("#resizeHeight").value = dom.mainCanvas.height;
+      // Set current dimensions and store as base for scale calculations
+      const currentW = dom.mainCanvas.width;
+      const currentH = dom.mainCanvas.height;
+      state.resizeBaseWidth = currentW;
+      state.resizeBaseHeight = currentH;
+      $("#resizeWidth").value = currentW;
+      $("#resizeHeight").value = currentH;
+      // Reset scale slider to 100%
+      $("#resizeScale").value = 100;
+      $("#resizeScaleLabel").textContent = "100%";
       break;
     case "tune":
       dom.panelTune.style.display = "block";
       exitCropMode();
       break;
   }
-
-  // Always show info panel
   dom.panelInfo.style.display = "block";
 }
 
 // ===== Event Listeners =====
-// ===== Event Listeners =====
 function initEventListeners() {
-  // =========================================================
-  // FIX #1: Prevent browser's default drag behavior GLOBALLY
-  // Without this, the browser tries to open the file itself
-  // and our drop handler never fires.
-  // =========================================================
   ["dragenter", "dragover", "dragleave", "drop"].forEach((eventName) => {
     document.addEventListener(
       eventName,
@@ -948,7 +862,6 @@ function initEventListeners() {
     );
   });
 
-  // File open buttons
   $("#btnOpen").addEventListener("click", (e) => {
     e.preventDefault();
     dom.fileInput.click();
@@ -958,28 +871,19 @@ function initEventListeners() {
     dom.fileInput.click();
   });
 
-  // File input change
   dom.fileInput.addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
       console.log("[upload] File selected:", file.name, file.type, file.size);
       loadImage(file);
     }
-    // Reset so selecting the same file again still triggers change
     e.target.value = "";
   });
 
-  // =========================================================
-  // FIX #2: Drag & drop on the whole document, not just
-  // the workspace. Child elements (buttons, text) were
-  // swallowing events. We handle visuals via workspace class.
-  // =========================================================
   let dragCounter = 0;
-
   document.addEventListener(
     "dragenter",
     (e) => {
-      // Only count file drags (not internal element drags)
       if (
         e.dataTransfer &&
         e.dataTransfer.types &&
@@ -991,7 +895,6 @@ function initEventListeners() {
     },
     false,
   );
-
   document.addEventListener(
     "dragleave",
     (e) => {
@@ -1003,14 +906,12 @@ function initEventListeners() {
     },
     false,
   );
-
   document.addEventListener(
     "drop",
     (e) => {
       e.preventDefault();
       dragCounter = 0;
       dom.workspace.classList.remove("drag-active");
-
       const file =
         e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (file) {
@@ -1023,11 +924,9 @@ function initEventListeners() {
     false,
   );
 
-  // Undo / Redo
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
 
-  // Reset
   $("#btnReset").addEventListener("click", () => {
     if (!state.originalImage) return;
     dom.mainCanvas.width = state.originalImage.width;
@@ -1043,7 +942,6 @@ function initEventListeners() {
     toast("Reset to original", "info");
   });
 
-  // Export
   $("#btnExport").addEventListener("click", openExportModal);
   $("#btnCloseExport").addEventListener("click", closeExportModal);
   $("#btnCancelExport").addEventListener("click", closeExportModal);
@@ -1054,15 +952,12 @@ function initEventListeners() {
     updateExportPreview();
   });
 
-  // Tool buttons
   $$(".tool-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTool(btn.dataset.tool));
   });
 
-  // Remove BG
   $("#btnRemoveBg").addEventListener("click", removeBackground);
 
-  // Replace BG — Tab switching
   $$(".tab-btn[data-bg-type]").forEach((btn) => {
     btn.addEventListener("click", () => {
       $$(".tab-btn[data-bg-type]").forEach((b) => b.classList.remove("active"));
@@ -1075,7 +970,6 @@ function initEventListeners() {
     });
   });
 
-  // Color picker
   $("#bgColor").addEventListener("input", (e) => {
     state.bgColor = e.target.value;
     $("#bgColorHex").value = e.target.value;
@@ -1088,7 +982,6 @@ function initEventListeners() {
     }
   });
 
-  // Color presets
   $$(".color-swatch").forEach((swatch) => {
     swatch.addEventListener("click", () => {
       $$(".color-swatch").forEach((s) => s.classList.remove("active"));
@@ -1102,7 +995,6 @@ function initEventListeners() {
     });
   });
 
-  // Background image upload
   $("#bgImageUpload").addEventListener("click", () =>
     $("#bgImageInput").click(),
   );
@@ -1115,15 +1007,12 @@ function initEventListeners() {
     if (e.target.files[0]) loadBgImage(e.target.files[0]);
   });
 
-  // BG fit mode
   $("#bgFitMode").addEventListener("change", (e) => {
     state.bgFitMode = e.target.value;
   });
 
-  // Apply BG
   $("#btnApplyBg").addEventListener("click", applyBackground);
 
-  // Crop
   $("#cropAspect").addEventListener("change", (e) => {
     const val = e.target.value;
     if (val === "free") {
@@ -1139,7 +1028,6 @@ function initEventListeners() {
   // Resize
   const resizeW = $("#resizeWidth");
   const resizeH = $("#resizeHeight");
-
   resizeW.addEventListener("input", () => {
     if (state.lockAspect) {
       const ratio = dom.mainCanvas.height / dom.mainCanvas.width;
@@ -1152,21 +1040,27 @@ function initEventListeners() {
       resizeW.value = Math.round(parseInt(resizeH.value) * ratio) || "";
     }
   });
-
   $("#btnLockAspect").addEventListener("click", () => {
     state.lockAspect = !state.lockAspect;
     $("#btnLockAspect").classList.toggle("locked", state.lockAspect);
   });
   $("#btnLockAspect").classList.add("locked");
 
+  // Resize scale slider - now updates width/height
   $("#resizeScale").addEventListener("input", (e) => {
     const scale = parseInt(e.target.value);
     $("#resizeScaleLabel").textContent = scale + "%";
+    // Update width and height based on scale percentage
+    const baseW = state.resizeBaseWidth || dom.mainCanvas.width;
+    const baseH = state.resizeBaseHeight || dom.mainCanvas.height;
+    const newW = Math.round((baseW * scale) / 100);
+    const newH = Math.round((baseH * scale) / 100);
+    $("#resizeWidth").value = newW;
+    $("#resizeHeight").value = newH;
   });
 
   $("#btnApplyResize").addEventListener("click", applyResize);
 
-  // Presets
   $$(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       resizeW.value = btn.dataset.w;
@@ -1183,7 +1077,6 @@ function initEventListeners() {
     sliderBlur: "blur",
     sliderOpacity: "opacity",
   };
-
   Object.entries(tuneSliders).forEach(([sliderId, key]) => {
     $(`#${sliderId}`).addEventListener("input", (e) => {
       state.tuneValues[key] = parseInt(e.target.value);
@@ -1200,9 +1093,7 @@ function initEventListeners() {
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
-    // Don't trigger shortcuts when typing in inputs
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-
     if (e.ctrlKey || e.metaKey) {
       if (e.key === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -1227,12 +1118,10 @@ function initEventListeners() {
     }
   });
 
-  // Window resize
   window.addEventListener("resize", () => {
     if (dom.mainCanvas.width > 0) fitCanvasToView();
   });
 
-  // Export modal close on overlay click
   dom.exportModal.addEventListener("click", (e) => {
     if (e.target === dom.exportModal) closeExportModal();
   });
@@ -1246,10 +1135,8 @@ function loadBgImage(file) {
     const img = new Image();
     img.onload = () => {
       state.bgImage = img;
-      $("#bgImageUpload").innerHTML = `
-        <img src="${e.target.result}" style="max-width:100%;max-height:80px;border-radius:4px;" />
-        <span>Click to change</span>
-      `;
+      $("#bgImageUpload").innerHTML =
+        `<img src="${e.target.result}" style="max-width:100%;max-height:80px;border-radius:4px;" /> <span>Click to change</span>`;
       toast("Background image loaded", "success");
     };
     img.src = e.target.result;
@@ -1262,9 +1149,6 @@ function init() {
   initEventListeners();
   initCropHandlers();
   switchTool("remove-bg");
-
-  // Show info panel
   dom.panelInfo.style.display = "block";
 }
-
 init();

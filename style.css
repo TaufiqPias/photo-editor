@@ -6,7 +6,6 @@
   margin: 0;
   padding: 0;
 }
-
 :root {
   --bg-dark: #0f1117;
   --bg-panel: #1a1d27;
@@ -28,11 +27,11 @@
   --radius-lg: 12px;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
   --topbar-h: 52px;
+  --footer-h: 40px;
   --sidebar-w: 220px;
   --panel-w: 280px;
   --transition: 0.2s ease;
 }
-
 html,
 body {
   height: 100%;
@@ -42,7 +41,6 @@ body {
   color: var(--text);
   overflow: hidden;
 }
-
 /* ===== Scrollbar ===== */
 ::-webkit-scrollbar {
   width: 6px;
@@ -57,7 +55,6 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border-light);
 }
-
 /* ===== Top Bar ===== */
 .topbar {
   height: var(--topbar-h);
@@ -98,7 +95,6 @@ body {
   background: var(--border);
   margin: 0 4px;
 }
-
 /* ===== Buttons ===== */
 .btn {
   display: inline-flex;
@@ -142,13 +138,11 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
-
 /* ===== Main Layout ===== */
 .main-layout {
   display: flex;
-  height: calc(100vh - var(--topbar-h));
+  height: calc(100vh - var(--topbar-h) - var(--footer-h));
 }
-
 /* ===== Sidebars ===== */
 .sidebar {
   background: var(--bg-panel);
@@ -165,7 +159,6 @@ body {
   border-right: none;
   border-left: 1px solid var(--border);
 }
-
 /* ===== Tool Buttons ===== */
 .tool-group {
   margin-bottom: 16px;
@@ -202,7 +195,6 @@ body {
   background: var(--primary-dim);
   color: var(--primary-hover);
 }
-
 /* ===== Workspace ===== */
 .workspace {
   flex: 1;
@@ -213,7 +205,6 @@ body {
   align-items: center;
   justify-content: center;
 }
-
 /* ===== Welcome Screen ===== */
 .welcome-screen {
   text-align: center;
@@ -267,7 +258,6 @@ body {
 .feature span {
   font-size: 18px;
 }
-
 /* ===== Canvas ===== */
 .canvas-container {
   width: 100%;
@@ -300,10 +290,9 @@ body {
 .checkerboard canvas {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - var(--topbar-h) - 48px);
+  max-height: calc(100vh - var(--topbar-h) - var(--footer-h) - 48px);
   border-radius: var(--radius);
 }
-
 /* ===== Crop Overlay ===== */
 .crop-overlay {
   position: absolute;
@@ -371,7 +360,6 @@ body {
   transform: translateY(-50%);
   cursor: w-resize;
 }
-
 /* ===== Loading Overlay ===== */
 .loading-overlay {
   position: absolute;
@@ -418,7 +406,6 @@ body {
   width: 0%;
   transition: width 0.3s;
 }
-
 /* ===== Panels ===== */
 .panel {
   border-bottom: 1px solid var(--border);
@@ -455,7 +442,6 @@ body {
   flex-shrink: 0;
   margin-top: 1px;
 }
-
 /* ===== Form Elements ===== */
 .form-group {
   margin-bottom: 14px;
@@ -475,7 +461,6 @@ body {
 .form-row .form-group {
   flex: 1;
 }
-
 input[type="text"],
 input[type="number"],
 select {
@@ -495,7 +480,6 @@ input[type="number"]:focus,
 select:focus {
   border-color: var(--primary);
 }
-
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -517,13 +501,11 @@ input[type="range"]::-webkit-slider-thumb {
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.2);
 }
-
 .slider-value {
   float: right;
   color: var(--primary-hover);
   font-weight: 600;
 }
-
 /* ===== Color Picker ===== */
 .color-picker-row {
   display: flex;
@@ -544,7 +526,6 @@ input[type="color"] {
   font-family: "SF Mono", "Fira Code", monospace;
   text-transform: uppercase;
 }
-
 .color-presets {
   display: flex;
   flex-wrap: wrap;
@@ -580,7 +561,6 @@ input[type="color"] {
     -4px 0px;
   background-color: #fff;
 }
-
 /* ===== Tab Switch ===== */
 .tab-switch {
   display: flex;
@@ -609,7 +589,6 @@ input[type="color"] {
   background: var(--primary);
   color: #fff;
 }
-
 /* ===== Upload Zone ===== */
 .upload-zone {
   display: flex;
@@ -629,7 +608,6 @@ input[type="color"] {
   color: var(--primary-hover);
   background: var(--primary-dim);
 }
-
 /* ===== Preset Grid ===== */
 .preset-grid {
   display: grid;
@@ -655,7 +633,6 @@ input[type="color"] {
 .preset-btn small {
   color: var(--text-muted);
 }
-
 /* ===== Link Button ===== */
 .link-btn {
   background: none;
@@ -674,7 +651,6 @@ input[type="color"] {
 .link-btn.locked {
   color: var(--primary);
 }
-
 /* ===== Button Row ===== */
 .btn-row {
   display: flex;
@@ -684,7 +660,6 @@ input[type="color"] {
   flex: 1;
   justify-content: center;
 }
-
 /* ===== Info Panel ===== */
 .panel-info .info-row,
 .panel .info-row {
@@ -700,7 +675,6 @@ input[type="color"] {
   color: var(--text);
   font-weight: 500;
 }
-
 /* ===== Modal ===== */
 .modal-overlay {
   position: fixed;
@@ -751,7 +725,6 @@ input[type="color"] {
   padding: 16px 20px;
   border-top: 1px solid var(--border);
 }
-
 .export-preview {
   background: var(--bg-card);
   border-radius: var(--radius);
@@ -764,7 +737,6 @@ input[type="color"] {
   max-height: 200px;
   border-radius: 4px;
 }
-
 /* ===== Toast ===== */
 .toast-container {
   position: fixed;
@@ -807,13 +779,11 @@ input[type="color"] {
     opacity: 1;
   }
 }
-
 /* ===== Drag Active ===== */
 .workspace.drag-active {
   outline: 3px dashed var(--primary);
   outline-offset: -8px;
 }
-
 /* ===== Responsive ===== */
 @media (max-width: 900px) {
   .sidebar-left {
@@ -833,12 +803,10 @@ input[type="color"] {
     --panel-w: 240px;
   }
 }
-
 /* ===== Make the whole workspace a drop target ===== */
 .workspace {
   position: relative;
 }
-
 /* Drag-over hint overlay */
 .workspace.drag-active::after {
   content: "📥 Drop image here";
@@ -857,7 +825,6 @@ input[type="color"] {
   z-index: 10;
   backdrop-filter: blur(2px);
 }
-
 /* Make sure welcome screen doesn't block drops */
 .welcome-screen {
   pointer-events: none;
@@ -865,4 +832,24 @@ input[type="color"] {
 .welcome-screen .btn,
 .welcome-screen .welcome-content {
   pointer-events: auto;
+}
+
+/* ===== Footer ===== */
+.footer {
+  height: var(--footer-h);
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.footer strong {
+  color: var(--text);
+  font-weight: 600;
+  margin-right: 4px;
 }
